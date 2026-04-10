@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>SURVIVE — A Choose Your Own Adventure</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400&family=Oswald:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg: #0a0a0c;
+  --bg-card: #111115;
+  --bg-card-border: #1e1e25;
+  --text: #d4d0c8;
+  --text-dim: #7a7670;
+  --text-bright: #f0ece4;
+  --accent: #c0392b;
+  --accent-glow: #e74c3c;
+  --accent-dim: #7b241c;
+  --survive: #27ae60;
+  --survive-glow: #2ecc71;
+  --survive-dim: #1e8449;
+  --option-bg: #16161c;
+  --option-border: #2a2a35;
+  --option-hover: #1e1e28;
+  --grain-opacity: 0.03;
+}
+
+html { font-size: 16px; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Crimson Text', Georgia, serif;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Film grain overlay */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: var(--grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 256px 256px;
+}
+
+/* Vignette */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9998;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.6) 100%);
+}
+
+#app {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 1.5rem;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 1;
+}
+
+/* ── TITLE SCREEN ── */
+.title-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 80dvh;
+  text-align: center;
+  animation: fadeIn 1.5s ease;
+}
+
+.title-screen h1 {
+  font-family: 'Oswald', sans-serif;
+  font-weight: 700;
+  font-size: clamp(3.5rem, 12vw, 6rem);
+  text-transform: uppercase;
+  letter-spacing: 0.25em;
+  color: var(--accent);
+  text-shadow: 0 0 60px rgba(192, 57, 43, 0.4), 0 0 120px rgba(192, 57, 43, 0.15);
+  line-height: 1;
+  margin-bottom: 0.5rem;
+}
+
+.title-screen .subtitle {
+  font-family: 'Oswald', sans-serif;
+  font-weight: 400;
+  font-size: clamp(0.7rem, 2.5vw, 0.9rem);
+  text-transform: uppercase;
+  letter-spacing: 0.5em;
+  color: var(--text-dim);
+  margin-bottom: 3rem;
+}
+
+.title-screen .tagline {
+  font-style: italic;
+  font-size: 1.15rem;
+  color: var(--text-dim);
+  max-width: 320px;
+  line-height: 1.6;
+  margin-bottom: 3rem;
+}
+
+.start-btn {
+  font-family: 'Oswald', sans-serif;
+  font-weight: 500;
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.3em;
+  color: var(--text-bright);
+  background: transparent;
+  border: 1px solid var(--accent-dim);
+  padding: 1rem 3rem;
+  cursor: pointer;
+  transition: all 0.4s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.start-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.4s ease;
+  z-index: -1;
+}
+
+.start-btn:hover::before, .start-btn:active::before {
+  transform: scaleX(1);
+}
+
+.start-btn:hover, .start-btn:active {
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* ── GAME SCREEN ── */
+.game-screen { display: none; flex-direction: column; flex: 1; }
+.game-screen.active { display: flex; }
+
+/* Top bar */
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 0;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--bg-card-border);
+}
+
+.step-counter {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  letter-spacing: 0.05em;
+}
+
+.restart-btn {
+  font-family: 'Oswald', sans-serif;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  color: var(--text-dim);
+  background: none;
+  border: 1px solid var(--bg-card-border);
+  padding: 0.4rem 0.8rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.restart-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent-dim);
+}
+
+/* Story card */
+.story-card {
+  background: var(--bg-card);
+  border: 1px solid var(--bg-card-border);
+  padding: clamp(1.5rem, 5vw, 2.5rem);
+  margin-bottom: 1.5rem;
+  position: relative;
+  animation: cardIn 0.6s ease;
+}
+
+.story-card .node-id {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  color: var(--accent-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  margin-bottom: 1rem;
+  display: block;
+}
+
+.story-card .narrative {
+  font-size: clamp(1.05rem, 3.5vw, 1.25rem);
+  line-height: 1.75;
+  color: var(--text-bright);
+}
+
+/* ── CHOICES ── */
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  animation: choicesIn 0.6s ease 0.2s both;
+}
+
+.choice-btn {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  text-align: left;
+  font-family: 'Crimson Text', Georgia, serif;
+  font-size: clamp(1rem, 3vw, 1.1rem);
+  color: var(--text);
+  background: var(--option-bg);
+  border: 1px solid var(--option-border);
+  padding: 1.1rem 1.25rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+  line-height: 1.5;
+}
+
+.choice-btn::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--accent);
+  transform: scaleY(0);
+  transition: transform 0.3s ease;
+}
+
+.choice-btn .choice-key {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  color: var(--text-dim);
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--option-border);
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.3s ease;
+}
+
+.choice-btn:hover, .choice-btn:active {
+  background: var(--option-hover);
+  border-color: var(--accent-dim);
+  color: var(--text-bright);
+}
+
+.choice-btn:hover::before, .choice-btn:active::before {
+  transform: scaleY(1);
+}
+
+.choice-btn:hover .choice-key, .choice-btn:active .choice-key {
+  border-color: var(--accent-dim);
+  color: var(--accent);
+}
+
+/* ── ENDING SCREENS ── */
+.ending {
+  margin-top: 1rem;
+  animation: endingIn 0.8s ease;
+}
+
+.ending.dead .ending-badge {
+  background: linear-gradient(135deg, rgba(192,57,43,0.1), rgba(192,57,43,0.02));
+  border: 1px solid var(--accent-dim);
+  color: var(--accent);
+}
+
+.ending.survived .ending-badge {
+  background: linear-gradient(135deg, rgba(39,174,96,0.1), rgba(39,174,96,0.02));
+  border: 1px solid var(--survive-dim);
+  color: var(--survive);
+}
+
+.ending-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-family: 'Oswald', sans-serif;
+  font-weight: 600;
+  font-size: clamp(1.2rem, 4vw, 1.5rem);
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  padding: 1rem 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.ending-badge .icon {
+  font-size: 1.5em;
+  line-height: 1;
+}
+
+.ending-stats {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  margin-bottom: 2rem;
+  line-height: 2;
+}
+
+.ending-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.ending-actions button {
+  font-family: 'Oswald', sans-serif;
+  font-weight: 500;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  padding: 0.9rem 1.8rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border: 1px solid;
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent) !important;
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--accent-glow);
+  box-shadow: 0 0 30px rgba(231,76,60,0.3);
+}
+
+.btn-secondary {
+  background: transparent;
+  border-color: var(--bg-card-border) !important;
+  color: var(--text-dim);
+}
+
+.btn-secondary:hover {
+  border-color: var(--text-dim) !important;
+  color: var(--text);
+}
+
+/* ── PATH HISTORY ── */
+.path-history {
+  margin-top: auto;
+  padding-top: 2rem;
+}
+
+.path-history summary {
+  font-family: 'Oswald', sans-serif;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.3em;
+  color: var(--text-dim);
+  cursor: pointer;
+  list-style: none;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--bg-card-border);
+}
+
+.path-history summary::-webkit-details-marker { display: none; }
+.path-history summary::before { content: '▸ '; }
+.path-history[open] summary::before { content: '▾ '; }
+
+.path-trail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.75rem 0;
+}
+
+.path-node {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.6rem;
+  color: var(--text-dim);
+  background: rgba(255,255,255,0.02);
+  border: 1px solid var(--bg-card-border);
+  padding: 0.2rem 0.45rem;
+}
+
+.path-arrow {
+  color: var(--accent-dim);
+  font-size: 0.6rem;
+  display: flex;
+  align-items: center;
+}
+
+/* ── ANIMATIONS ── */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes choicesIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes endingIn {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* ── RESPONSIVE ── */
+@media (max-width: 480px) {
+  #app { padding: 1rem; }
+  .story-card { padding: 1.25rem; }
+  .choice-btn { padding: 1rem; }
+  .ending-actions { flex-direction: column; }
+  .ending-actions button { width: 100%; text-align: center; }
+}
+
+/* ── SCREEN FLASH ── */
+.flash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9997;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.flash-overlay.dead {
+  background: var(--accent);
+  animation: flash 0.5s ease;
+}
+
+.flash-overlay.survived {
+  background: var(--survive);
+  animation: flash 0.5s ease;
+}
+
+@keyframes flash {
+  0% { opacity: 0.35; }
+  100% { opacity: 0; }
+}
+
+/* Scroll styling */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--bg-card-border); }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- TITLE -->
+  <div class="title-screen" id="titleScreen">
+    <h1>Survive</h1>
+    <div class="subtitle">A choose your own adventure</div>
+    <div class="subtitle" style="letter-spacing:0.3em;margin-top:-0.5rem;margin-bottom:0.5rem;font-size:clamp(0.6rem,2vw,0.75rem);">by Thomas O'Beirne</div>
+    <div class="tagline">You wake up one ordinary morning. Every choice you make could be your last.</div>
+    <button class="start-btn" onclick="startGame()">Begin</button>
+  </div>
+
+  <!-- GAME -->
+  <div class="game-screen" id="gameScreen">
+    <div class="top-bar">
+      <span class="step-counter" id="stepCounter">Step 1</span>
+      <button class="restart-btn" onclick="showTitle()">Restart</button>
+    </div>
+    <div id="storyArea"></div>
+  </div>
+</div>
+
+<div class="flash-overlay" id="flashOverlay"></div>
+
+<script>
+// ── DATA ──
+const RAW = `1\tYou wake up in your room do you…\tLeave your room\t3\tGet dressed\t2
+2\tAfter you get dressed, you walk downstairs feeling happy and fresh. You see your mum, do you…\tSay good morning\t4\tIgnore her\t5
+3\tYou walk downstairs and see your mum. Since you are feeling tired and droopy in your pyjamas, you sit down on the table and…\tScroll\t6\tEat breakfast\t7\tDo nothing\t8
+4\tYou say good morning, she seems glad and she hugs you before giving you breakfast. Do you…\tEat it\t9\tCheck the news on your phone\t10
+5\tYou ignore her and sit down, too engulfed in your own freshness and fashion choice of your clean clothes. She looks sad and gives you breakfast patting you on the shoulder. Do you…\tTell her to go away\t11\tEat breakfast\t12
+6\tYou scroll on your phone and see a video, of what looks like someone with a gun outside your own house. It's a livestream. Do you…\tCheck outside\t13\tTell mum\t14\tIgnore it\t15
+7\tYou eat breakfast slowly, being tired and grumpy. Your mum walks up to you but suddenly, the door bursts open and a man with a gun shoots your mum and blood sprays across the ground. She falls dead. Do you…\tThrow your spoon at him\t16\tRun upstairs\t17
+8\tYou sit quietly. Not doing anything as your hands sit in front of you and you stare at your breakfast. Minutes go by. do you…\tGo to the bathroom\t18\tGo to your room\t19\tStay there\t20
+9\tYou eat your cereal, crunchy happily. You slowly put the spoon in your mouth and in the cereal and again and again. It's nice, relaxing. Then, the door bursts open- a man with a gun shoots your mum, she falls to the ground with blood pooling around her. You scream and drop your spoon. You jump up and try to run. He aims his rifle at you. You…\tJump into a side room in the hallway\t21\tRun in a zigzag pattern up the stairs\t22
+10\tYou open your phone and read the news. But then, you see something shocking. A news thing about a shooter who goes house to house, shooting the inhabitants. You shiver with fear… the image is your street. Do you…\tWarn mum\t23\tGo upstairs\t24
+11\tShe gets angry and tells you to go back to sleep in your room. You head up annoyed, and slam shut the door on your way in. You don't feel fresh in your clothes anymore. Do you…\tGo back to sleep\t25\tRead a book\t26
+12\tYou gobble at your breakfast and finish quickly. You stand up and walk to the door to look at the nice sun outside, but it launches open and you fall to the ground. A man with a gun stands there and looks at you, before aiming the rifle at your head and fires multiple times. YOU ARE DEAD.
+13\tYou open the door, and 5 flashes of bright light hit you, as 5 bullets penetrate your body. Your clothes turn red with blood and you collapse at your door step. YOU ARE DEAD.
+14\tYou tell mum frantically she doesn't believe you. The door slams open.\tProtect mum\t27\tRun upstairs\t28
+15\tYou keep staring at your phone and turn it off. You eat your breakfast very quickly, and run back upstairs to your room. Do you…\tDraw\t29\tPlay video games\t30
+16\tYou miss. He shoots you multiple times as you twitch in your chair with blood splurting out. YOU ARE DEAD.
+17\tYou run upstairs. Bullets ricochet and hit the walls and steps surrounding you. You are lucky, and they all miss you. Do you…\tTurn left to your bedroom\t31\tTurn right to the balcony\t32
+18\tYou go to the bathroom. You sit quietly until you hear gunshots and screams. You know your mum is dead. And soon you might be too. What do you do…\tOpen the door and poke your head out\t33\tStay there and be quiet\t34
+19\tYou head upstairs to your room and collapse on your bed. But then you hear gunshots, you hear your mum collapsing. She's dead. Someone is coming up the stairs. Do you…\tClimb out the window\t35\tGet your metal drink bottle and wait\t36
+20\tYou begin to nod off to sleep. Everything goes dark. You don't wake up. YOU ARE DEAD.
+21\tYou jump into a side hallway and pick up a fire extinguisher. He runs by, do you…\tHit him\t37\tHide\t38
+22\tYou try to dodge the bullets as you run up the stairs, but you are hit multiple times and are killed. YOU ARE DEAD.
+23\tYou warn mum. She doesn't believe you. Do you…\tShow her your phone\t39\tBeg her to believe you\t40
+24\tYou go upstairs, but as you run you trip, fall, and hit your head. YOU ARE DEAD.
+25\tYou try to go to sleep, but suddenly you hear gunshots and your mum collapse. You realise what's happening. What do you do?\tHide under the bed\t41\tClimb out the window\t42
+26\tWhat book do you read?\tLord of the Rings\t43\tLord of the Flies\t44
+27\tYou tackle mum to the ground as bullets spray above you, she's okay, and so are you. The shooter reloads, and you…\tGrab mum and run outside past the shooter\t45\tJump up and grab the gun\t46
+28\tYou get up to run to the stairs, but before you can you have already been shot to Swiss cheese. YOU ARE DEAD.
+29\tYou draw a nice self portrait, and you feel good. But then you hear gunshots, you head downstairs and your mum's already dead. The shooters reloading. Do you…\tCharge at him\t47\tRun back upstairs\t48
+30\tYou load up your computer, but you don't feel in the mood. Then, suddenly you hear gunshots. In the panic of the moment you run out to the balcony. Do you…\tStay there\t49\tJump down\t50
+31\tYou turn left quickly and hit your head on your closed bedroom door, you fall backwards and end up being at the feet of the man looking down at you. You stare down the barrel of the rifle. It flashes. YOU ARE DEAD.
+32\tYou turn right to the balcony and jump down, you break your leg but you limp away. The shooter has no clue where you disappeared off to. YOU SURVIVED.
+33\tYou slowly poke your head out of the door, it gets blown off by one bullet. YOU ARE DEAD.
+34\tYou grab a fire extinguisher and stay quiet. He walks up, knowing you are in there. He runs in, but before he can shoot you, you hit him over the head and he collapses. You call the police. YOU SURVIVED.
+35\tYou attempt to carefully clomp out, but you trip and fall, breaking your leg. You stay quiet though, and you limp off and call the police. YOU SURVIVED.
+36\tYou grab your drink bottle. The door opens, and you hit him in the shoulder. He grunts with pain, and aims the rifle at you. Do you…\tBeg for mercy\t51\tHit him again\t52
+37\tYou hit him and he is killed instantly from the heavy metal hitting the back of the head. YOU SURVIVED.
+38\tYou hide and he runs upstairs without noticing you. Do you…\tRun out the front door\t53\tStay hidden\t54
+39\tShe believes you, you both head out the back door just as you hear the shooter come to your house, you run off. YOU SURVIVED.
+40\tShe says you're being silly. It is April fools day after all, but suddenly the door slams open, and you are both gunned down. YOU ARE DEAD.
+41\tYou hide under the bed. The shooter slams open your bedroom door and you stay quiet. He looks through the room before leaving the house, thinking you escaped. YOU SURVIVED.
+42\tYou try to climb out the window, but you're too slow, and your bullet ridden corpse falls out and hits the ground. YOU ARE DEAD.
+43\tYou read Lord of the Rings and quite enjoy it. But before you can finish the first page you hear gunshots, there's a shooter in your home. Do you…\tRun to the master bedroom\t55\tAccept your fate\t56
+44\tYou read Lord of the Flies and quite enjoy it. But before you can finish the first page you hear gunshots, there's a shooter in your home. Do you…\tRun to the master bedroom\t55\tAccept your fate\t56
+45\tYou run outside with mum past the shooter, you push past and he falls to the ground, dropping his gun, you and mum run away, and survive. YOU SURVIVED.
+46\tYou jump up, but the shooter elbows you in the face and you fall back down. He finishes reloading and shoots. Do you…\tTry and dodge\t57\tTry and get the bullets to hit your watch\t58
+47\tYou both fall over when you tackle him, his neck snaps and you hit your head and die. YOU DIED. (Embarrassing)
+48\tYou run upstairs and head to the master bedroom, you get the gun from the cabinet. Do you…\tHelp out the shooter\t59\tWait with the gun aimed at the door\t60
+49\tYou stay there. But then you trip and fall while leaning over and you hit your head on a rock when you land. Now THAT'S embarrassing. YOU ARE DEAD.
+50\tYou jump down, but the shooter grabs your collar, as he's right behind you. He turns you around, hanging you over the balcony. What do you do?\tPunch him in the neck\t61\tPunch him in the chest\t62
+51\tYou beg for mercy, he gives it to you. You are let go. NOT! He shoots you until you are a sponge. You bleed out within the second. YOU ARE DEAD.
+52\tYou hit him again, his head caves in and blood splatters on the walls. He fall down dead. YOU SURVIVED.
+53\tYou run out the front door, and escape. Nice and easy. You keep running to find a phone. You see one across the street. Do you…\tRun across\t63\tHead to the crossing\t64
+54\tWell that was a missed opportunity. You stay hidden until he comes back downstairs and notices you. You get shot in the forehead. Honestly that's a skill issue. YOU ARE DEAD.
+55\tYou run to the master bedroom. As you run past the stairs multiple bullets fly past your head. You get to the door. You struggle to open it. You hear him coming up the stairs, do you…\tKick it open\t66\tOpen it normally (it's not locked)\t65
+56\tYou idiot. You sit in your room, the man comes, and he aims his rifle, he's about to pull the trigger, but he hesitates as you sit there quietly, looking scared. Do you…\tAttack\t66\tAccept your fate\t67
+57\tYou successfully dodge, but when you try to stand up, he kicks you back down do you…\tCrawl to the drawers to hide\t68\tPunch his knees\t69
+58\tYou move your watch around you desperately. SOMEHOW it works. Your watch has 6 bullets stuck to it, and your wrist is bruised. He aims at your head for the second burst. Do you…\tKick him in the groin\t70\tGrab the barrel\t71
+59\tYou decide to help the guy out. You put the gun to your head, but just before you can pull the trigger, he tackles you to the ground and grabs your gun. He stops you. He appreciates people like you, helping out a guy like him. He thanks you- and asks if you would like to be his partner in crime. What do you say?\tYes\t72\tNo\t73
+60\tYou stand there, gun shaking in your hands. You aim it at the door, ready to fire. It opens, and your gun flashes and bangs loudly multiple times. The man falls to the ground dead. YOU SURVIVED.
+61\tYou punch him in the neck, he yelps with pain, and he drops you, but as he does he accidentally fires, and when you land, you are already a bullet ridden corpse. YOU ARE DEAD.
+62\tYou punch him hard in the chest. He's unphased. He puts the tip of the barrel to your forehead and puts a bullet deep in your brain. He drops you off the balcony. YOU ARE DEAD.
+63\tYou run across quickly, the phone is right there- the key to your escape. You are hit by a 20 wheeled truck. YOU ARE DEAD.
+64\tYou run sideways to the crossing. You slowly and carefully cross. As you are on the other side of the road and you see the phone, you also see a homeless man asking for change. Do you…\tGive him change\t74\tKeep going to the phone\t75
+65\tYou open it normally because you're a normal person. You get into the master bedroom, and slam the door shut and lock it. You head to the gun case as the door is banging. You grab the gun. do you…\tAim it at the door\t76\tHide under the bed\t77
+66\tYou swing your fist- YOU ARE DEAD. (What do you think was gonna happen!?)
+67\tYou accept your fate. He appreciates it, and pats you on the shoulder, before a bullet pats you on the head. YOU ARE DEAD.
+68\tYou quickly crawl to the drawers, he shoots but misses. You hide behind them and grab a knife on the ground. Do you…\tRun and stab him\t78\tThrow it at him\t79
+69\tYou punch his knees. Your hands hurt. And now so does your forehead, a bullet is going through it. YOU ARE DEAD.
+70\tYou kick him in the groin, he cries with pain, and clutches it, dropping the rifle. Do you…\tShoot him\t80\tGrab his head and smash it into the floor\t81
+71\tYou grab the barrel of the gun, and try to move it out of the way. You ain't strong enough. YOU ARE DEAD. (Spend more time on the weights pal.)
+72\tYou say yes, you commit to a hand shake, and you both walk off into the sunset- destined to become rich. YOU SURVIVED. (And you got a new friend!)
+73\tYou begin to make the N sound for your word of choice- no, but you can't say it because you are already dead. YOU ARE DEAD.
+74\tYou give him a dollar, and keep going to the phone. You call the police. YOU SURVIVED.
+75\tYou keep running, ignoring the homeless man. You call the police. And wait. And wait. You hear the sirens in the distance- you smile. It's over. You are safe. Except the homeless man put a bullet in your heart. So now you are dead. YOU ARE DEAD.
+76\tYou aim it at the door just as the door shoots open, and you shoot your gun. He's dead. YOU SURVIVED.
+77\tYou go to hide under the bed, the door opens, but under the bed and the door is a clear line of sight, so he sees you and shoots you to death. YOU ARE DEAD.
+78\tYou run at him, and stab it in the side of his neck, blood sprays out. You stab him again. He's dead. YOU SURVIVED.
+79\tYou throw it at him and you miss. Do you…\tDodge by going back behind the drawers\t82\tDodge by going to the left\t83\tDodge by going to the right\t84\tWhy dodge? You can take the bullets\t85
+80\tYou grab it and pull the trigger. The gun was still facing you though, so you just committed suicide. YOU ARE DEAD.
+81\tYou put both hands around the back of his head and smash it into the marble floor, he is knocked out. You call the police- and you escape. YOU SURVIVED.
+82\tYou dodge by going behind the drawers. What, you thought they were bulletproof or something? It's made of wood. YOU ARE DEAD.
+83\tYou dodge to the left, he misses you, but you trip and hit your head. YOU ARE DEAD.
+84\tYou dodge by going to the right and run up the stairs he misses and you get up there. Do you…\tTurn left\t86\tTurn right\t87
+85\tYou can't. YOU ARE DEAD. (Very embarrassing)
+86\tYou turn left and head into your bedroom. You hear your mum be shot. She's dead. You go into your room, and climb out the window. You fall, breaking your leg, but you crawl away. YOU SURVIVED.
+87\tYou turn right to the master bedroom. You sprint and kick open the door. You hear your mum get shot. She's dead. You climb out the master bedroom window, do you…\tClimb to the roof\t88\tJump down\t89
+88\tYou climb to the side and up onto the roof. You are alive. After a while, you see the shooter leave. You are alive. YOU SURVIVED.
+89\tYou jump down and break both your legs. It's a long height. You try to crawl away from the house, but you are so slow. And when the shooter leaves the house after not being able to find you, he shoots you and you die. YOU ARE DEAD.`;
+
+// ── PARSE ──
+const nodes = {};
+RAW.split('\n').forEach(line => {
+  const parts = line.split('\t');
+  const id = parseInt(parts[0]);
+  const text = parts[1];
+  const options = [];
+  for (let i = 2; i < parts.length; i += 2) {
+    if (parts[i] && parts[i].trim()) {
+      options.push({ text: parts[i], dest: parseInt(parts[i + 1]) });
+    }
+  }
+  nodes[id] = { id, text, options };
+});
+
+// ── STATE ──
+let path = [];
+let stepCount = 0;
+
+function getOutcome(text) {
+  if (/YOU (ARE DEAD|DIED)/.test(text)) return 'dead';
+  if (/YOU SURVIVED/.test(text)) return 'survived';
+  return null;
+}
+
+function extractParenthetical(text) {
+  const match = text.match(/\(([^)]+)\)\s*$/);
+  return match ? match[1] : null;
+}
+
+// ── RENDER ──
+function startGame() {
+  document.getElementById('titleScreen').style.display = 'none';
+  const gs = document.getElementById('gameScreen');
+  gs.classList.add('active');
+  path = [1];
+  stepCount = 1;
+  renderNode(1);
+}
+
+function showTitle() {
+  document.getElementById('titleScreen').style.display = '';
+  document.getElementById('titleScreen').style.animation = 'none';
+  document.getElementById('titleScreen').offsetHeight; // reflow
+  document.getElementById('titleScreen').style.animation = 'fadeIn 0.8s ease';
+  const gs = document.getElementById('gameScreen');
+  gs.classList.remove('active');
+}
+
+function renderNode(id) {
+  const node = nodes[id];
+  if (!node) return;
+
+  const area = document.getElementById('storyArea');
+  const outcome = getOutcome(node.text);
+  const note = extractParenthetical(node.text);
+
+  // Clean text for display
+  let displayText = node.text
+    .replace(/YOU ARE DEAD\.?/g, '')
+    .replace(/YOU DIED\.?/g, '')
+    .replace(/YOU SURVIVED\.?/g, '')
+    .replace(/\([^)]*\)\s*$/g, '')
+    .trim();
+
+  // Remove trailing period if leftover
+  displayText = displayText.replace(/\.\s*$/, '').trim();
+
+  document.getElementById('stepCounter').textContent = `Step ${stepCount}`;
+
+  let html = `<div class="story-card">
+    <span class="node-id">Scene ${node.id}</span>
+    <div class="narrative">${displayText}</div>
+  </div>`;
+
+  if (outcome) {
+    // Flash effect
+    const flash = document.getElementById('flashOverlay');
+    flash.className = 'flash-overlay ' + outcome;
+    flash.offsetHeight;
+    flash.className = 'flash-overlay ' + outcome;
+
+    const isDead = outcome === 'dead';
+    html += `<div class="ending ${outcome}">
+      <div class="ending-badge">
+        <span class="icon">${isDead ? '☠' : '✦'}</span>
+        ${isDead ? 'YOU ARE DEAD' : 'YOU SURVIVED'}
+      </div>
+      ${note ? `<div style="font-style:italic;color:var(--text-dim);margin-bottom:1rem;font-size:0.95rem;">${note}</div>` : ''}
+      <div class="ending-stats">
+        Steps taken: ${stepCount}<br>
+        Nodes visited: ${path.join(' → ')}
+      </div>
+      <div class="ending-actions">
+        <button class="btn-primary" onclick="startGame()">Try Again</button>
+        <button class="btn-secondary" onclick="showTitle()">Title Screen</button>
+      </div>
+    </div>`;
+  } else if (node.options.length > 0) {
+    const keys = ['A', 'B', 'C', 'D'];
+    html += `<div class="choices">`;
+    node.options.forEach((opt, i) => {
+      html += `<button class="choice-btn" onclick="choose(${opt.dest})">
+        <span class="choice-key">${keys[i]}</span>
+        <span>${opt.text}</span>
+      </button>`;
+    });
+    html += `</div>`;
+  }
+
+  // Path history
+  if (path.length > 1) {
+    html += `<details class="path-history">
+      <summary>Your path</summary>
+      <div class="path-trail">
+        ${path.map((p, i) => `<span class="path-node">${p}</span>${i < path.length - 1 ? '<span class="path-arrow">→</span>' : ''}`).join('')}
+      </div>
+    </details>`;
+  }
+
+  area.innerHTML = html;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function choose(dest) {
+  stepCount++;
+  path.push(dest);
+  renderNode(dest);
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  const gs = document.getElementById('gameScreen');
+  if (!gs.classList.contains('active')) {
+    if (e.key === 'Enter' || e.key === ' ') { startGame(); e.preventDefault(); }
+    return;
+  }
+  const btns = document.querySelectorAll('.choice-btn');
+  const map = { '1': 0, '2': 1, '3': 2, '4': 3, 'a': 0, 'b': 1, 'c': 2, 'd': 3 };
+  const idx = map[e.key.toLowerCase()];
+  if (idx !== undefined && btns[idx]) { btns[idx].click(); }
+});
+</script>
+</body>
+</html>
